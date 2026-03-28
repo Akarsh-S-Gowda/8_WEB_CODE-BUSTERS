@@ -1,0 +1,100 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  STUDENT
+  INVIGILATOR
+}
+
+model User {
+  id          String       @id // Clerk User ID
+  email       String       @unique
+  role        Role         @default(STUDENT)
+  student     Student?
+  invigilator Invigilator?
+  allocations Allocation[]
+  createdAt   DateTime     @default(now())
+}
+
+model Student {
+  id         String @id @default(uuid())
+  usn        String @unique
+  semester   Int
+  section    String
+  department String
+  user       User   @relation(fields: [userId], references: [id])
+  userId     String @unique
+  seats      Seat[]
+}
+
+model Invigilator {
+  id           String       @id @default(uuid())
+  employeeId   String       @unique
+  expertise    String[]
+  maxDays      Int          @default(10)
+  currentDays  Int          @default(0)
+  availability Boolean      @default(true)
+  user         User         @relation(fields: [userId], references: [id])
+  userId       String       @unique
+  allocations  Allocation[]
+}
+
+model Hall {
+  id          String        @id @default(uuid())
+  name        String
+  rows        Int
+  columns     Int
+  capacity    Int
+  building    String
+  floor       Int
+  seats       Seat[]
+  allocations Allocation[]
+}
+
+model Exam {
+  id          String        @id @default(uuid())
+  subject     String
+  subjectCode String        @unique
+  date        DateTime
+  startTime   DateTime
+  endTime     DateTime
+  duration    Int
+  semester    Int
+  departments String[]
+  status      String        @default("SCHEDULED") // SCHEDULED, ALLOCATED, COMPLETED
+  seats       Seat[]
+  allocations Allocation[]
+}
+
+model Seat {
+  id         String  @id @default(uuid())
+  row        Int
+  column     Int
+  seatNumber String
+  hall       Hall    @relation(fields: [hallId], references: [id])
+  hallId     String
+  exam       Exam    @relation(fields: [examId], references: [id])
+  examId     String
+  student    Student? @relation(fields: [studentId], references: [id])
+  studentId  String?
+}
+
+model Allocation {
+  id            String      @id @default(uuid())
+  exam          Exam        @relation(fields: [examId], references: [id])
+  examId        String
+  hall          Hall        @relation(fields: [hallId], references: [id])
+  hallId        String
+  invigilator   Invigilator? @relation(fields: [invigilatorId], references: [id])
+  invigilatorId String?
+  user          User?       @relation(fields: [userId], references: [id])
+  userId        String?
+  status        String      @default("PENDING") // PENDING, CONFIRMED, REJECTED
+}
